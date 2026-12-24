@@ -1405,12 +1405,16 @@ function renderRoster() {
   const needBanner = jobMobile === 0 || vets.length === 0 || pool.length < 3;
   const banner = $("poolBanner");
   if (needBanner) {
-    let msg = `내일 명단이 확정되면 아래에서 <b>베테랑 기사</b>와 <b>대기조 대상</b>을 체크해 주세요. (현재 베테랑 <b>${vets.length}명</b> / 대기조 <b>${pool.length}명</b>`;
-    if (jobMobile === 0) msg += ` · 직무 '기동반' ${jobMobile}명`;
-    msg += `)`;
-    if (vets.length === 0) msg += `<br>· 자동 편성을 하려면 베테랑 기사를 최소 1명 체크해야 합니다.`;
-    if (pool.length < 3) msg += `<br>· 매일 3인 편성(베테랑 1 + 일반 2)을 하려면 대기조를 3명 이상 체크해 주세요.`;
-    banner.innerHTML = "💡 " + msg;
+    if (vets.length > 0 && pool.length >= 3 && jobMobile === 0) {
+      banner.innerHTML = `💡 직무 <b>'기동반'</b>으로 등록된 사원이 아직 0명입니다. 사원명부·휴가 앱에서 직무를 '기동반'으로 지정하거나, 아래에서 <b>베테랑 기사</b>와 <b>시장대기조 대상</b>을 체크해 주세요. (현재 베테랑 <b>${vets.length}명</b> / 대기조 <b>${pool.length}명</b>)`;
+    } else {
+      let msg = `내일 명단이 확정되면 아래에서 <b>베테랑 기사</b>와 <b>대기조 대상</b>을 체크해 주세요. (현재 베테랑 <b>${vets.length}명</b> / 대기조 <b>${pool.length}명</b>`;
+      if (jobMobile === 0) msg += ` · 직무 '기동반' ${jobMobile}명`;
+      msg += `)`;
+      if (vets.length === 0) msg += `<br>· 자동 편성을 하려면 베테랑 기사를 최소 1명 체크해야 합니다.`;
+      if (pool.length < 3) msg += `<br>· 매일 3인 편성(베테랑 1 + 일반 2)을 하려면 대기조를 3명 이상 체크해 주세요.`;
+      banner.innerHTML = "💡 " + msg;
+    }
     banner.hidden = false;
   } else {
     banner.hidden = true;
@@ -1478,8 +1482,8 @@ async function setEmpFlag(empId, field, value) {
   const patch = { [field]: value };
   if (field === "is_veteran_driver" && value) patch.is_standby_pool = true;
   if (field === "is_standby_pool" && !value) patch.is_veteran_driver = false;
-  // 처음 대기조로 체크하면 순번을 맨 뒤로
-  if (field === "is_standby_pool" && value && !emp.is_standby_pool) {
+  // 처음 대기조(또는 베테랑)로 체크하면 순번을 맨 뒤로
+  if (value && !emp.is_standby_pool) {
     const maxOrder = poolEmployees().reduce((m, e) => Math.max(m, e.standby_order == null ? 0 : e.standby_order), 0);
     patch.standby_order = maxOrder + 1;
   }
@@ -1737,8 +1741,9 @@ function renderGenPreview() {
       // 이 주의 첫 근무일 전에 일요일이 있으면 표시(월요일 시작 주는 앞 일요일이 같은 주로 안 잡힘)
     }
     // 일요일 행은 해당 주 마지막 토요일 뒤에 표시
-    const nextDay = p.days[p.days.indexOf(day) + 1];
-    const showSunAfter = sun && (!nextDay || weekKeyOf(nextDay.date) !== wk);
+    const idxDay = p.days.indexOf(day);
+    const nextDay = p.days[idxDay + 1];
+    const showSunAfter = (sun && (!nextDay || weekKeyOf(nextDay.date) !== wk)) ? sun : null;
     const dim = day.skip ? ' style="opacity:.45"' : "";
     html += `<tr${dim}><td><b>${fmtDate(day.date)}</b></td>`;
     for (const sn of [1, 2, 3]) {
@@ -1754,6 +1759,7 @@ function renderGenPreview() {
     for (const sn of [1, 2, 3]) if (day.subs && day.subs[sn]) notes.push(`${sn}번: ${day.subs[sn]}`);
     html += `<td class="leave-sub">${escapeHtml(notes.join(" / "))}</td></tr>`;
     if (showSunAfter) html += `<tr class="sun-row"><td colspan="5">${fmtDate(showSunAfter)} 일요일 · 휴무</td></tr>`;
+
     lastWeek = wk;
   }
   html += `</tbody></table></div></div>`;
