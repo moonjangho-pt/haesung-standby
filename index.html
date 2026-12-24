@@ -1098,6 +1098,13 @@ $("dayModalSave").addEventListener("click", async () => {
   }
   const map = shiftsByDate();
   const daySlots = map[ds] || {};
+  // 같은 날 같은 사원이 두 번 배정되지 않도록 확인
+  const chosenIds = sels.map((s) => s.value).filter(Boolean);
+  const dupIds = chosenIds.filter((id, i) => chosenIds.indexOf(id) !== i);
+  if (dupIds.length) {
+    toast(`${empName(empById(dupIds[0]))} 님이 같은 날짜에 두 번 배정됩니다. 번호를 다르게 선택해 주세요.`);
+    return;
+  }
   try {
     for (const sel of sels) {
       const slotNo = Number(sel.dataset.slot);
@@ -1252,6 +1259,17 @@ $("swapSendBtn").addEventListener("click", async () => {
       "베테랑 자리(1번)와 일반 자리(2·3번)를 서로 바꾸려고 합니다.<br><b>베테랑 기사 1명 필수 규칙을 어길 수 있습니다.</b> 그래도 요청할까요?<br><span style='font-weight:600;color:#6b7280'>※ 슬롯 번호는 그대로 두고 근무자만 바뀝니다.</span>",
       "그래도 요청", "btn danger");
     if (!ok) return;
+  }
+  // 다른 날짜로 맞바꿀 때, 옮겨 간 날짜에 같은 사원이 이미 다른 번호로 배정돼 있으면 막음
+  if (a.shift_date !== b.shift_date) {
+    const clashA = a.employee_id && shifts.some((s) => s.shift_date === b.shift_date && Number(s.slot_no) !== Number(b.slot_no) && s.employee_id === a.employee_id);
+    const clashB = b.employee_id && shifts.some((s) => s.shift_date === a.shift_date && Number(s.slot_no) !== Number(a.slot_no) && s.employee_id === b.employee_id);
+    if (clashA || clashB) {
+      const who = clashA ? shortName(a.employee_name) : shortName(b.employee_name);
+      const when = clashA ? fmtDate(b.shift_date) : fmtDate(a.shift_date);
+      toast(`${when}에 ${who} 님이 이미 다른 번호로 배정되어 있어 맞교대할 수 없습니다`);
+      return;
+    }
   }
   const dup = pendingSwaps().some((s) =>
     ((s.requester_date === a.shift_date && Number(s.requester_slot) === a.slot_no && s.target_date === b.shift_date && Number(s.target_slot) === b.slot_no) ||
