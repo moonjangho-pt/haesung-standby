@@ -91,6 +91,22 @@ begin
     raise exception '요청 이후 근무자가 바뀌어 맞교대할 수 없습니다. 새로 요청해 주세요.';
   end if;
 
+  -- 다른 날짜로 맞바꿀 때, 옮겨 간 날짜에 같은 사원이 이미 다른 번호로 배정돼 있으면 막는다.
+  if sw.requester_date <> sw.target_date then
+    if sw.requester_id is not null and exists (
+      select 1 from public.haesung_standby_shifts x
+       where x.shift_date = sw.target_date and x.id <> b.id and x.employee_id = sw.requester_id
+    ) then
+      raise exception '맞교대 후 같은 날짜에 같은 사원이 두 번 배정되어 수락할 수 없습니다.';
+    end if;
+    if sw.target_id is not null and exists (
+      select 1 from public.haesung_standby_shifts x
+       where x.shift_date = sw.requester_date and x.id <> a.id and x.employee_id = sw.target_id
+    ) then
+      raise exception '맞교대 후 같은 날짜에 같은 사원이 두 번 배정되어 수락할 수 없습니다.';
+    end if;
+  end if;
+
   -- 슬롯의 역할(1번=베테랑 자리)은 그대로 두고 근무자만 맞바꾼다.
   update public.haesung_standby_shifts
      set employee_id = b.employee_id, employee_name = b.employee_name, updated_at = now()
